@@ -1,3 +1,4 @@
+import { resolvePortraitUrl } from '../engine/AssetLoader';
 import type { BattleHudSnapshot, FighterHudState, FighterSlot } from '../types/game';
 
 export interface BattleHudCallbacks {
@@ -223,8 +224,15 @@ export class BattleHudUI {
   }
 
   private updateFighter(els: FighterHudEls, state: FighterHudState): void {
-    if (els.avatarImg.src !== state.avatarSvg) {
-      els.avatarImg.src = state.avatarSvg;
+    const resolvedPortrait = resolvePortraitUrl(state.portraitPath, state.avatarSvg);
+    if (els.avatarImg.dataset.desiredSrc !== resolvedPortrait) {
+      els.avatarImg.dataset.desiredSrc = resolvedPortrait;
+      els.avatarImg.onerror = () => {
+        if (els.avatarImg.src !== state.avatarSvg) {
+          els.avatarImg.src = state.avatarSvg;
+        }
+      };
+      els.avatarImg.src = resolvedPortrait;
       els.avatarImg.alt = state.displayName;
     }
 

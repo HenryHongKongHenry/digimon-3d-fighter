@@ -499,6 +499,7 @@ export class FighterEntity {
       megaName: this.spec.mega.name,
       specialName: form.special.name,
       crestName: this.spec.crestName,
+      portraitPath: form.portraitPath,
       avatarSvg: this.spec.avatarSvg,
       accentColor: this.isMega ? form.colorTheme.aura : form.colorTheme.primary,
       hp: this.hp,
@@ -516,6 +517,7 @@ export class FighterEntity {
   }
 
   public dispose(scene: THREE.Scene): void {
+    this.rig.dispose();
     scene.remove(this.rig.root);
     this.rig.root.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {

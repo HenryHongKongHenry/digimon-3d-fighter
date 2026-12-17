@@ -1,4 +1,5 @@
 import { DIGIMON_ROSTER, getDigimonSpec } from '../data/digimonRoster';
+import { resolvePortraitUrl } from '../engine/AssetLoader';
 import type { DigimonId, DigimonSpec, FighterSlot, GameMode, MatchConfig } from '../types/game';
 
 export interface CharacterSelectCallbacks {
@@ -37,6 +38,7 @@ export class CharacterSelectUI {
     const isP1 = slot === 'p1';
     const isPicking = this.activePickSlot === slot;
     const slotTitle = isP1 ? '1P 玩家' : this.mode === '1p_vs_2p' ? '2P 玩家' : 'AI 對手';
+    const portraitSrc = resolvePortraitUrl(spec.rookie.portraitPath, spec.avatarSvg);
     const hpPct = this.renderStatPercent(spec.maxHp, 850, 1120);
     const spdPct = this.renderStatPercent(spec.rookie.moveSpeed, 8.0, 11.0);
     const atkPct = this.renderStatPercent(
@@ -59,7 +61,12 @@ export class CharacterSelectUI {
           <span class="slot-pick-hint">${isPicking ? '▼ 正在選擇此欄位' : '點擊切換重選'}</span>
         </div>
         <div class="slot-main">
-          <img class="slot-avatar" src="${spec.avatarSvg}" alt="${spec.rookie.name}" />
+          <img
+            class="slot-avatar"
+            src="${portraitSrc}"
+            data-fallback-src="${spec.avatarSvg}"
+            alt="${spec.rookie.name}"
+          />
           <div class="slot-meta">
             <h2>${spec.rookie.name}</h2>
             <div class="slot-tags">${spec.crestName}紋章 · ${spec.attribute} · ${spec.roleTag}</div>
@@ -104,6 +111,7 @@ export class CharacterSelectUI {
     const rosterCards = DIGIMON_ROSTER.map((spec) => {
       const isP1 = spec.id === this.p1Id;
       const isP2 = spec.id === this.p2Id;
+      const portraitSrc = resolvePortraitUrl(spec.rookie.portraitPath, spec.avatarSvg);
       const cls =
         isP1 && isP2
           ? 'selected-p1 selected-p2 selected-both'
@@ -127,7 +135,11 @@ export class CharacterSelectUI {
           data-digimon-id="${spec.id}"
         >
           ${markers}
-          <img src="${spec.avatarSvg}" alt="${spec.rookie.name}" />
+          <img
+            src="${portraitSrc}"
+            data-fallback-src="${spec.avatarSvg}"
+            alt="${spec.rookie.name}"
+          />
           <span class="digi-name">${spec.rookie.name}</span>
           <span class="digi-crest">${spec.mega.name}</span>
         </button>
@@ -192,6 +204,15 @@ export class CharacterSelectUI {
   }
 
   private bindEvents(): void {
+    this.host.querySelectorAll<HTMLImageElement>('img[data-fallback-src]').forEach((img) => {
+      img.addEventListener('error', () => {
+        const fallback = img.dataset.fallbackSrc;
+        if (fallback && img.src !== fallback) {
+          img.src = fallback;
+        }
+      });
+    });
+
     this.host.querySelector('#mode-1p-ai')?.addEventListener('click', () => {
       this.mode = '1p_vs_ai';
       this.render();

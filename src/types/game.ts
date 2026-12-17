@@ -77,6 +77,7 @@ export interface DigimonFormConfig {
   baseAttack: number;
   special: SpecialSkillConfig;
   modelPath: string;
+  portraitPath: string;
 }
 
 export interface DigimonSpec {
@@ -132,6 +133,7 @@ export interface FighterHudState {
   megaName: string;
   specialName: string;
   crestName: string;
+  portraitPath: string;
   avatarSvg: string;
   accentColor: string;
   hp: number;

@@ -25,7 +25,9 @@ function createAvatarSvg(
 /**
  * 初代 8 隻數碼暴龍模組化資料表：
  * 每隻角色分為 rookie（成長期）與 mega（究極體）兩個完整形態配置，
- * 涵蓋名稱、顏色主題、體型縮放、移動速度、基礎攻擊力、必殺技與投射物外觀參數，並預留 .glb 模型路徑。
+ * 涵蓋名稱、顏色主題、體型縮放、移動速度、基礎攻擊力、必殺技與投射物外觀參數，
+ * 並統一對應 public/assets/ 下的 modelPath（.glb）與 portraitPath（頭像圖檔），
+ * 檔案尚未放入前會自動 Fallback 使用內建幾何體模型與 SVG 頭像。
  */
 export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
   // 1. 亞古獸 -> 戰鬥暴龍獸
@@ -78,7 +80,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.35,
         },
       },
-      modelPath: '/models/rookie/agumon.glb',
+      modelPath: './assets/models/rookie/agumon.glb',
+      portraitPath: './assets/portraits/agumon.png',
     },
     mega: {
       stage: 'mega',
@@ -110,7 +113,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.6,
         },
       },
-      modelPath: '/models/mega/wargreymon.glb',
+      modelPath: './assets/models/mega/wargreymon.glb',
+      portraitPath: './assets/portraits/wargreymon.png',
     },
   },
 
@@ -163,7 +167,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.45,
         },
       },
-      modelPath: '/models/rookie/gabumon.glb',
+      modelPath: './assets/models/rookie/gabumon.glb',
+      portraitPath: './assets/portraits/gabumon.png',
     },
     mega: {
       stage: 'mega',
@@ -195,7 +200,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.9,
         },
       },
-      modelPath: '/models/mega/metalgarurumon.glb',
+      modelPath: './assets/models/mega/metalgarurumon.glb',
+      portraitPath: './assets/portraits/metalgarurumon.png',
     },
   },
 
@@ -248,7 +254,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.65,
         },
       },
-      modelPath: '/models/rookie/biyomon.glb',
+      modelPath: './assets/models/rookie/biyomon.glb',
+      portraitPath: './assets/portraits/biyomon.png',
     },
     mega: {
       stage: 'mega',
@@ -280,7 +287,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 3.1,
         },
       },
-      modelPath: '/models/mega/phoenixmon.glb',
+      modelPath: './assets/models/mega/phoenixmon.glb',
+      portraitPath: './assets/portraits/phoenixmon.png',
     },
   },
 
@@ -333,7 +341,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.2,
         },
       },
-      modelPath: '/models/rookie/tentomon.glb',
+      modelPath: './assets/models/rookie/tentomon.glb',
+      portraitPath: './assets/portraits/tentomon.png',
     },
     mega: {
       stage: 'mega',
@@ -365,7 +374,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.4,
         },
       },
-      modelPath: '/models/mega/herculeskabuterimon.glb',
+      modelPath: './assets/models/mega/herculeskabuterimon.glb',
+      portraitPath: './assets/portraits/herculeskabuterimon.png',
     },
   },
 
@@ -420,7 +430,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.75,
         },
       },
-      modelPath: '/models/rookie/palmon.glb',
+      modelPath: './assets/models/rookie/palmon.glb',
+      portraitPath: './assets/portraits/palmon.png',
     },
     mega: {
       stage: 'mega',
@@ -452,7 +463,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 3.3,
         },
       },
-      modelPath: '/models/mega/rosemon.glb',
+      modelPath: './assets/models/mega/rosemon.glb',
+      portraitPath: './assets/portraits/rosemon.png',
     },
   },
 
@@ -506,7 +518,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.3,
         },
       },
-      modelPath: '/models/rookie/gomamon.glb',
+      modelPath: './assets/models/rookie/gomamon.glb',
+      portraitPath: './assets/portraits/gomamon.png',
     },
     mega: {
       stage: 'mega',
@@ -538,7 +551,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.5,
         },
       },
-      modelPath: '/models/mega/vikemon.glb',
+      modelPath: './assets/models/mega/vikemon.glb',
+      portraitPath: './assets/portraits/vikemon.png',
     },
   },
 
@@ -592,7 +606,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.5,
         },
       },
-      modelPath: '/models/rookie/patamon.glb',
+      modelPath: './assets/models/rookie/patamon.glb',
+      portraitPath: './assets/portraits/patamon.png',
     },
     mega: {
       stage: 'mega',
@@ -624,7 +639,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.95,
         },
       },
-      modelPath: '/models/mega/seraphimon.glb',
+      modelPath: './assets/models/mega/seraphimon.glb',
+      portraitPath: './assets/portraits/seraphimon.png',
     },
   },
 
@@ -678,7 +694,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.6,
         },
       },
-      modelPath: '/models/rookie/gatomon.glb',
+      modelPath: './assets/models/rookie/gatomon.glb',
+      portraitPath: './assets/portraits/gatomon.png',
     },
     mega: {
       stage: 'mega',
@@ -710,7 +727,8 @@ export const DIGIMON_ROSTER: readonly DigimonSpec[] = [
           homingStrength: 2.85,
         },
       },
-      modelPath: '/models/mega/ophanimon.glb',
+      modelPath: './assets/models/mega/ophanimon.glb',
+      portraitPath: './assets/portraits/ophanimon.png',
     },
   },
 ];

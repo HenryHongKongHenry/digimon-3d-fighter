@@ -40,14 +40,25 @@
 ## 專案結構
 
 ```text
+public/
+└── assets/
+    ├── models/
+    │   ├── rookie/       # 成長期 .glb 模型（如 agumon.glb）
+    │   └── mega/         # 究極體 .glb 模型（如 wargreymon.glb）
+    ├── portraits/        # 角色頭像圖檔（如 agumon.png / wargreymon.png）
+    ├── audio/
+    │   ├── bgm/          # 背景音樂
+    │   └── sfx/          # 戰鬥音效
+    └── textures/         # 場地與特效貼圖
 src/
 ├── controllers/          # 輸入抽象層（1P/2P KeyboardController、AIController）
 ├── data/
-│   └── digimonRoster.ts  # 初代 8 隻數碼暴龍成長期 + 究極體資料（預留 .glb modelPath）
+│   └── digimonRoster.ts  # 初代 8 隻數碼暴龍成長期 + 究極體資料（統一對應 ./assets/ 路徑）
 ├── engine/
 │   ├── ArenaBuilder.ts        # 3D 數碼世界圓形競技場與邊界
+│   ├── AssetLoader.ts         # GLB 模型與頭像載入器（未放檔前自動無報錯 Fallback）
 │   ├── BattleEngine.ts        # 戰鬥主迴圈、碰撞判定與 99 秒計時
-│   ├── DigimonModelFactory.ts # 3D 幾何體佔位模型（成長期 / 究極體）
+│   ├── DigimonModelFactory.ts # 3D 幾何體佔位模型 + 外部 .glb 自動替換
 │   ├── DynamicCamera.ts       # 動態 3D 格鬥鏡頭
 │   ├── FighterEntity.ts       # 角色物理、連擊、防禦與究極進化狀態機
 │   ├── ProjectileSystem.ts    # 遠程必殺技投射物系統
@@ -59,6 +70,8 @@ src/
 │   └── CharacterSelectUI.ts
 └── main.ts
 ```
+
+> **資源自動 Fallback**：在尚未放入 `.glb` 模型或頭像圖檔前，系統會自動使用內建 3D 幾何體與 SVG 頭像渲染，不會出現 404 或執行錯誤；放入對應檔名後即可自動載入顯示。
 
 ## 本機執行
 

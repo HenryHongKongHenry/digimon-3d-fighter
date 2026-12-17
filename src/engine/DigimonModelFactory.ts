@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { DigimonSpec, FighterAction, FighterSlot } from '../types/game';
+import { loadGlbModelWithFallback } from './AssetLoader';
 
 export interface DigimonModelRig {
   root: THREE.Group;
@@ -19,6 +20,7 @@ export interface DigimonModelRig {
     isGrounded: boolean,
     isMega: boolean
   ): void;
+  dispose(): void;
 }
 
 function makeMat(color: string, emissive?: string, emissiveIntensity = 0.2, metalness = 0.2, roughness = 0.5): THREE.MeshStandardMaterial {
@@ -418,12 +420,19 @@ export function createDigimonModelRig(spec: DigimonSpec, slot: FighterSlot): Dig
   const bodyPivot = new THREE.Group();
   root.add(bodyPivot);
 
+  const rookieContainer = new THREE.Group();
+  rookieContainer.userData.modelPath = spec.rookie.modelPath;
+  const megaContainer = new THREE.Group();
+  megaContainer.userData.modelPath = spec.mega.modelPath;
+  megaContainer.visible = false;
+
   const rookie = buildRookieMesh(spec);
   const mega = buildMegaMesh(spec);
-  mega.group.visible = false;
+  rookieContainer.add(rookie.group);
+  megaContainer.add(mega.group);
 
-  bodyPivot.add(rookie.group);
-  bodyPivot.add(mega.group);
+  bodyPivot.add(rookieContainer);
+  bodyPivot.add(megaContainer);
 
   // Ground player indicator ring
   const slotColor = slot === 'p1' ? '#38bdf8' : '#f43f5e';
@@ -471,17 +480,17 @@ export function createDigimonModelRig(spec: DigimonSpec, slot: FighterSlot): Dig
   megaAuraGroup.add(auraRing1, auraRing2);
   root.add(megaAuraGroup);
 
-  const trackedMeshes: THREE.Mesh[] = [];
   const originalEmissive = new Map<THREE.MeshStandardMaterial, { color: THREE.Color; intensity: number }>();
 
   const collectMeshes = (obj: THREE.Object3D): void => {
     obj.traverse((child) => {
-      if (child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial) {
-        trackedMeshes.push(child);
-        if (!originalEmissive.has(child.material)) {
-          originalEmissive.set(child.material, {
-            color: child.material.emissive.clone(),
-            intensity: child.material.emissiveIntensity,
+      if (!(child instanceof THREE.Mesh)) return;
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const mat of mats) {
+        if (mat instanceof THREE.MeshStandardMaterial && !originalEmissive.has(mat)) {
+          originalEmissive.set(mat, {
+            color: mat.emissive.clone(),
+            intensity: mat.emissiveIntensity,
           });
         }
       }
@@ -491,19 +500,50 @@ export function createDigimonModelRig(spec: DigimonSpec, slot: FighterSlot): Dig
   collectMeshes(mega.group);
 
   let isMegaState = false;
+  let disposed = false;
+  let rookieHasCustomGlb = false;
+  let megaHasCustomGlb = false;
+  let rookieMixer: THREE.AnimationMixer | null = null;
+  let megaMixer: THREE.AnimationMixer | null = null;
+
+  // Attempt loading external .glb models from public/assets/models/;
+  // falls back seamlessly to procedural placeholder geometry when files are not yet added.
+  void loadGlbModelWithFallback(spec.rookie.modelPath, 2.2, spec.rookie.scale).then((loaded) => {
+    if (!loaded || disposed) return;
+    rookie.group.visible = false;
+    rookieContainer.add(loaded.scene);
+    collectMeshes(loaded.scene);
+    rookieHasCustomGlb = true;
+    if (loaded.animations.length > 0) {
+      rookieMixer = new THREE.AnimationMixer(loaded.scene);
+      rookieMixer.clipAction(loaded.animations[0]).play();
+    }
+  });
+
+  void loadGlbModelWithFallback(spec.mega.modelPath, 3.1, spec.mega.scale).then((loaded) => {
+    if (!loaded || disposed) return;
+    mega.group.visible = false;
+    megaContainer.add(loaded.scene);
+    collectMeshes(loaded.scene);
+    megaHasCustomGlb = true;
+    if (loaded.animations.length > 0) {
+      megaMixer = new THREE.AnimationMixer(loaded.scene);
+      megaMixer.clipAction(loaded.animations[0]).play();
+    }
+  });
 
   return {
     root,
     bodyPivot,
-    rookieGroup: rookie.group,
-    megaGroup: mega.group,
+    rookieGroup: rookieContainer,
+    megaGroup: megaContainer,
     guardShield,
     megaAuraGroup,
 
     setMega(enabled: boolean): void {
       isMegaState = enabled;
-      rookie.group.visible = !enabled;
-      mega.group.visible = enabled;
+      rookieContainer.visible = !enabled;
+      megaContainer.visible = enabled;
       megaAuraGroup.visible = enabled;
       guardShield.scale.setScalar(enabled ? 1.32 : 1.0);
       guardShield.position.y = enabled ? 1.85 : 1.35;
@@ -534,18 +574,27 @@ export function createDigimonModelRig(spec: DigimonSpec, slot: FighterSlot): Dig
         this.setMega(isMega);
       }
 
+      if (isMega && megaMixer) {
+        megaMixer.update(dt);
+      } else if (!isMega && rookieMixer) {
+        rookieMixer.update(dt);
+      }
+
       const active = isMega ? mega.parts : rookie.parts;
+      const usingCustomGlb = isMega ? megaHasCustomGlb : rookieHasCustomGlb;
 
       // Reset default pose smoothly
       bodyPivot.position.set(0, 0, 0);
       bodyPivot.rotation.set(0, 0, 0);
       bodyPivot.scale.set(1, 1, 1);
 
-      active.leftArm.rotation.set(0, 0, 0);
-      active.rightArm.rotation.set(0, 0, 0);
-      active.leftLeg.rotation.set(0, 0, 0);
-      active.rightLeg.rotation.set(0, 0, 0);
-      active.head.rotation.set(0, 0, 0);
+      if (!usingCustomGlb) {
+        active.leftArm.rotation.set(0, 0, 0);
+        active.rightArm.rotation.set(0, 0, 0);
+        active.leftLeg.rotation.set(0, 0, 0);
+        active.rightLeg.rotation.set(0, 0, 0);
+        active.head.rotation.set(0, 0, 0);
+      }
 
       guardShield.visible = action === 'guard';
       if (guardShield.visible) {
@@ -559,7 +608,7 @@ export function createDigimonModelRig(spec: DigimonSpec, slot: FighterSlot): Dig
         auraRing2.position.y = 1.2 + Math.sin(elapsed * 5) * 0.45;
       }
 
-      // Action poses
+      // Action poses (bodyPivot motion animates both procedural rigs and custom .glb models)
       if (action === 'ko') {
         bodyPivot.rotation.x = -Math.PI * 0.48;
         bodyPivot.position.y = 0.35;
@@ -571,59 +620,77 @@ export function createDigimonModelRig(spec: DigimonSpec, slot: FighterSlot): Dig
       } else if (action === 'hitstun') {
         bodyPivot.rotation.x = -0.35;
         bodyPivot.position.z = -0.25 * Math.sin(actionProgress * Math.PI);
-        active.leftArm.rotation.x = -0.8;
-        active.rightArm.rotation.x = -0.8;
+        if (!usingCustomGlb) {
+          active.leftArm.rotation.x = -0.8;
+          active.rightArm.rotation.x = -0.8;
+        }
       } else if (action === 'guard') {
         bodyPivot.position.y = -0.1;
         bodyPivot.rotation.x = 0.12;
-        active.leftArm.rotation.set(-1.1, 0, -0.55);
-        active.rightArm.rotation.set(-1.1, 0, 0.55);
+        if (!usingCustomGlb) {
+          active.leftArm.rotation.set(-1.1, 0, -0.55);
+          active.rightArm.rotation.set(-1.1, 0, 0.55);
+        }
       } else if (action === 'dash') {
         bodyPivot.rotation.x = 0.42;
         bodyPivot.scale.set(0.92, 0.92, 1.18);
-        active.leftArm.rotation.x = 0.9;
-        active.rightArm.rotation.x = 0.9;
+        if (!usingCustomGlb) {
+          active.leftArm.rotation.x = 0.9;
+          active.rightArm.rotation.x = 0.9;
+        }
       } else if (action === 'attack1') {
         const swing = Math.sin(actionProgress * Math.PI);
         bodyPivot.rotation.y = -0.45 * swing;
         bodyPivot.position.z = 0.32 * swing;
-        active.rightArm.rotation.x = -1.65 * swing;
-        active.leftArm.rotation.x = 0.4 * swing;
+        if (!usingCustomGlb) {
+          active.rightArm.rotation.x = -1.65 * swing;
+          active.leftArm.rotation.x = 0.4 * swing;
+        }
       } else if (action === 'attack2') {
         const swing = Math.sin(actionProgress * Math.PI);
         bodyPivot.rotation.y = 0.55 * swing;
         bodyPivot.position.z = 0.38 * swing;
-        active.leftArm.rotation.x = -1.75 * swing;
-        active.rightArm.rotation.x = 0.45 * swing;
+        if (!usingCustomGlb) {
+          active.leftArm.rotation.x = -1.75 * swing;
+          active.rightArm.rotation.x = 0.45 * swing;
+        }
       } else if (action === 'attack3') {
         const spin = actionProgress * Math.PI * 2;
         bodyPivot.rotation.y = spin;
         bodyPivot.position.z = 0.45 * Math.sin(actionProgress * Math.PI);
         bodyPivot.position.y = 0.35 * Math.sin(actionProgress * Math.PI);
-        active.leftArm.rotation.z = -1.3;
-        active.rightArm.rotation.z = 1.3;
+        if (!usingCustomGlb) {
+          active.leftArm.rotation.z = -1.3;
+          active.rightArm.rotation.z = 1.3;
+        }
       } else if (action === 'special') {
         const thrust = Math.sin(actionProgress * Math.PI);
         bodyPivot.rotation.x = 0.18 * thrust;
         bodyPivot.position.z = -0.18 * (1 - thrust) + 0.25 * thrust;
-        active.leftArm.rotation.x = -1.45 * thrust;
-        active.rightArm.rotation.x = -1.45 * thrust;
-        active.head.rotation.x = -0.22 * thrust;
+        if (!usingCustomGlb) {
+          active.leftArm.rotation.x = -1.45 * thrust;
+          active.rightArm.rotation.x = -1.45 * thrust;
+          active.head.rotation.x = -0.22 * thrust;
+        }
       } else if (!isGrounded || action === 'jump') {
         bodyPivot.scale.set(0.94, 1.08, 0.94);
-        active.leftArm.rotation.z = -0.5;
-        active.rightArm.rotation.z = 0.5;
-        active.leftLeg.rotation.x = 0.35;
-        active.rightLeg.rotation.x = -0.25;
+        if (!usingCustomGlb) {
+          active.leftArm.rotation.z = -0.5;
+          active.rightArm.rotation.z = 0.5;
+          active.leftLeg.rotation.x = 0.35;
+          active.rightLeg.rotation.x = -0.25;
+        }
       } else if (moveSpeedRatio > 0.08) {
         const walkCycle = elapsed * 13;
         const amp = Math.min(1, moveSpeedRatio);
         bodyPivot.position.y = Math.abs(Math.sin(walkCycle)) * 0.16 * amp;
         bodyPivot.rotation.x = 0.14 * amp;
-        active.leftLeg.rotation.x = Math.sin(walkCycle) * 0.72 * amp;
-        active.rightLeg.rotation.x = -Math.sin(walkCycle) * 0.72 * amp;
-        active.leftArm.rotation.x = -Math.sin(walkCycle) * 0.55 * amp;
-        active.rightArm.rotation.x = Math.sin(walkCycle) * 0.55 * amp;
+        if (!usingCustomGlb) {
+          active.leftLeg.rotation.x = Math.sin(walkCycle) * 0.72 * amp;
+          active.rightLeg.rotation.x = -Math.sin(walkCycle) * 0.72 * amp;
+          active.leftArm.rotation.x = -Math.sin(walkCycle) * 0.55 * amp;
+          active.rightArm.rotation.x = Math.sin(walkCycle) * 0.55 * amp;
+        }
       } else {
         // Idle breathing bounce
         const breath = Math.sin(elapsed * 3.4);
@@ -631,14 +698,24 @@ export function createDigimonModelRig(spec: DigimonSpec, slot: FighterSlot): Dig
         bodyPivot.scale.set(1 + breath * 0.015, 1 - breath * 0.015, 1);
       }
 
-      // Subtle wing/ear/halo secondary motion
-      active.extras.forEach((extra, idx) => {
-        if (isMega && idx === 2) {
-          extra.rotation.z += dt * 1.4;
-        } else {
-          extra.rotation.y += Math.sin(elapsed * 5 + idx) * dt * 0.35;
-        }
-      });
+      // Subtle wing/ear/halo secondary motion for procedural placeholder meshes
+      if (!usingCustomGlb) {
+        active.extras.forEach((extra, idx) => {
+          if (isMega && idx === 2) {
+            extra.rotation.z += dt * 1.4;
+          } else {
+            extra.rotation.y += Math.sin(elapsed * 5 + idx) * dt * 0.35;
+          }
+        });
+      }
+    },
+
+    dispose(): void {
+      disposed = true;
+      rookieMixer?.stopAllAction();
+      megaMixer?.stopAllAction();
+      rookieMixer = null;
+      megaMixer = null;
     },
   };
 }
